@@ -1,4 +1,4 @@
-**Unofficial Nintendo Switch port of [CrashWOC: NuWorld](https://github.com/denzi-gh/crashwoc-nuworld)**, based on NuWorld 0.11.1.
+**Unofficial Nintendo Switch port of [CrashWOC: NuWorld](https://github.com/denzi-gh/crashwoc-nuworld)**, based on NuWorld 0.11.2.
 
 The whole game runs from start to end on a Switch 1 with homebrew (Atmosphère), at 60 fps in nearly every level with the CPU overclock below. Saves and settings work. It contains no game data: you import your own disc image on the first start.
 
