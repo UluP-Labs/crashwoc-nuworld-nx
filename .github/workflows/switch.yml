@@ -17,6 +17,10 @@ on:
         description: 'Test build only: calls itself this version (e.g. 1.2.9), to try the updater against a newer release. Never with a release_tag'
         required: false
         default: ''
+      disasm:
+        description: 'Test build only: functions to disassemble into the log, comma-separated (e.g. nw_fpu_div,ApplyNuMtx)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -150,6 +154,24 @@ jobs:
         with:
           name: NuWorld-SD-card
           path: pkg/
+      # Debug > CPU profiler: tools/nxprof.py names the functions in a profile with this build's symbols, which it can
+      # read from this log (the block between the markers, gzip + base64) as well as from the NuWorld-elf artifact.
+      - name: Symbols
+        if: success()
+        env:
+          DISASM: ${{ inputs.disasm }}
+        run: |
+          ELF=$(ls build/switch/*.elf | head -1)
+          echo "----- nxprof nm begin -----"
+          aarch64-none-elf-nm -n -C --defined-only "$ELF" | gzip -9 | base64 -w 160
+          echo "----- nxprof nm end -----"
+          aarch64-none-elf-objdump -d --no-show-raw-insn "$ELF" > /tmp/nuworld.dis
+          echo "calls to the EE float helpers (bl):"
+          grep -oE "bl\s+[0-9a-f]+ <(nw_fpu_[a-z]+|nw_sd_[a-z0-9_]+)>" /tmp/nuworld.dis | sed 's/.*<//; s/>//' | sort | uniq -c
+          for s in ${DISASM//,/ }; do
+            awk -v s="$s" '$0 ~ "^[0-9a-f]+ <"s">:" {p=1} p && /^$/ {exit} p' /tmp/nuworld.dis
+          done
+        shell: bash
       # The ELF with its symbols, for Debug > CPU profiler: tools/nxprof.py names the functions in a profile with it.
       # It belongs to this build only. Not part of a release.
       - uses: actions/upload-artifact@v4

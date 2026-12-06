@@ -2,16 +2,20 @@
 """Reads a Switch CPU profile (Debug > CPU profiler, profile-N.txt) with the ELF of the same build (the workflow's
 NuWorld-elf artifact) and prints where the game thread's time goes.
 
-usage: nxprof.py <profile-N.txt> <NuWorld.elf> [--top N] [--callers FUNC ...]
+usage: nxprof.py <profile-N.txt> <symbols> [--top N] [--callers FUNC ...]
+  symbols: the build's ELF, its nm listing, or its log (gh run view RUN --log > run.log), which has them too
   self:      the function the game thread was in
   inclusive: the function was in the sample's frame chain (itself or a caller)
   --callers: who called FUNC (its return address), for helpers such as nw_fpu_add
-Needs llvm-nm (or nm) on the PATH.
+An ELF needs llvm-nm (or nm) on the PATH.
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import bisect
+import gzip
+import re
 import shutil
 import subprocess
 import sys
@@ -23,13 +27,37 @@ WAITING = ("svcWaitSynchronization", "svcWaitProcessWideKeyAtomic", "svcArbitrat
            "svcWaitForAddress", "svcSendSyncRequest")
 
 
+LOG_LINE = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z (.*)$")
+
+
+def nm_text(path: Path) -> str:
+    """The ELF's symbols as nm prints them: from the ELF itself, an nm listing, or the build's log."""
+    data = path.read_bytes()
+    if data[:4] == b"\x7fELF":
+        nm = shutil.which("llvm-nm") or shutil.which("nm")
+        if not nm:
+            raise SystemExit("nxprof: llvm-nm or nm needed")
+        return subprocess.run([nm, "-n", "-C", "--defined-only", str(path)], capture_output=True, text=True,
+                              check=True).stdout
+    text = data.decode("utf-8", "replace")
+    if "----- nxprof nm begin -----" not in text:
+        return text
+    block, inside = [], False
+    for line in text.splitlines():
+        m = LOG_LINE.search(line)
+        line = (m.group(1) if m else line).strip()
+        if line == "----- nxprof nm begin -----":
+            inside = True
+        elif line == "----- nxprof nm end -----":
+            break
+        elif inside:
+            block.append(line)
+    return gzip.decompress(base64.b64decode("".join(block))).decode()
+
+
 def symbols(elf: Path) -> tuple[list[int], list[str]]:
-    nm = shutil.which("llvm-nm") or shutil.which("nm")
-    if not nm:
-        raise SystemExit("nxprof: llvm-nm or nm needed")
-    out = subprocess.run([nm, "-n", "-C", "--defined-only", str(elf)], capture_output=True, text=True, check=True)
     addrs, names = [], []
-    for line in out.stdout.splitlines():
+    for line in nm_text(elf).splitlines():
         parts = line.split(" ", 2)
         if len(parts) == 3 and parts[1] in "tTwW":
             addrs.append(int(parts[0], 16))
