@@ -150,6 +150,14 @@ jobs:
         with:
           name: NuWorld-SD-card
           path: pkg/
+      # The ELF with its symbols, for Debug > CPU profiler: tools/nxprof.py names the functions in a profile with it.
+      # It belongs to this build only. Not part of a release.
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: NuWorld-elf
+          path: build/switch/*.elf
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: success()
         with:
