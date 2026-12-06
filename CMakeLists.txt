@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(crashwoc-nuworld VERSION 0.11.1 LANGUAGES C CXX)
+project(crashwoc-nuworld VERSION 0.11.2 LANGUAGES C CXX)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
   include(cmake/switch.cmake)

@@ -135,7 +135,7 @@ void nw_level_load(int level)
     }
 }
 
-static int nw_level_find(const char *name)
+int nw_level_index(const char *name)
 {
     char *end;
     long level = SDL_strtol(name, &end, 10);
@@ -148,7 +148,13 @@ static int nw_level_find(const char *name)
             }
         }
     }
-    return level >= 0 && level < (long)SDL_arraysize(LData) && nw_level_name((int)level) ? (int)level : -1;
+    return level >= 0 && level < (long)SDL_arraysize(LData) ? (int)level : -1;
+}
+
+static int nw_level_find(const char *name)
+{
+    int level = nw_level_index(name);
+    return level >= 0 && nw_level_name(level) ? level : -1;
 }
 
 static void nw_level_next(void)

@@ -148,6 +148,7 @@ static void nw_profile_poll(void)
         nw_profile.subtitles = p.subtitles;
         nw_profile.title_subtitles = p.title_subtitles;
         nw_profile.bug_fixes = p.bug_fixes;
+        nw_profile.holiday = p.holiday;
         nw_profile.hitboxes = p.hitboxes;
         nw_profile.boss_pics = p.boss_pics;
         nw_profile.level_previews = p.level_previews;

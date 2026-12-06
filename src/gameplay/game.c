@@ -7,8 +7,10 @@
 #include "gameplay/bosspics.h"
 #include "gameplay/fixes.h"
 #include "gameplay/gems.h"
+#include "gameplay/holiday.h"
 #include "gameplay/hubgem.h"
 #include "gameplay/jeep.h"
+#include "gameplay/menutheme.h"
 #include "gameplay/previews.h"
 #include "gameplay/submarine.h"
 #include "gameplay/timetrial.h"
@@ -46,6 +48,7 @@ void InitObjectTable(void)
     InitObjectTable__retail();
     nw_gems_objects();
     nw_hubgem_level();
+    nw_holiday_level();
     nw_boss_pics_level();
     nw_previews_level();
 }
@@ -55,6 +58,27 @@ void HubDrawItems(void)
     nw_previews_draw(true);
     HubDrawItems__retail();
     nw_previews_draw(false);
+}
+
+void DrawMenuEntry(struct cursor_s *cursor, char *txt, f32 *x, f32 *y, s32 *i)
+{
+    nw_menu_theme_scope(true);
+    DrawMenuEntry__retail(cursor, txt, x, y, i);
+    nw_menu_theme_scope(false);
+}
+
+void DrawMenuEntry2(struct cursor_s *cursor, char *txt0, char *txt1, f32 *x, f32 *y, s32 *i)
+{
+    nw_menu_theme_scope(true);
+    DrawMenuEntry2__retail(cursor, txt0, txt1, x, y, i);
+    nw_menu_theme_scope(false);
+}
+
+void DrawNameInputTable(struct cursor_s *cursor, f32 x0, f32 y0)
+{
+    nw_menu_theme_scope(true);
+    DrawNameInputTable__retail(cursor, x0, y0);
+    nw_menu_theme_scope(false);
 }
 
 void DrawTransporters(void)

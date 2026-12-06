@@ -21,6 +21,10 @@ typedef struct NwStateBlock {
 
 const NwStateBlock *nw_rndr_state(const struct numtl_s *mtl);
 
+typedef void (*NwTexRecolour)(NwTex *t, const void *user);
+int nw_tex_create_native(void *data, NwTexRecolour recolour, const void *user);
+bool nw_tex_recolour(int tid, NwTexRecolour recolour, const void *user);
+
 /* gpu NULL: none; queues its upload and frees the slot's previous texture. */
 void nw_ps2tx_set(struct nups2tex_s *tex, NwGpuTex *gpu);
 /* tid as NuTexCreate returns it; NULL for 0, a surface (< 0) or a slot with no decoded texture. */

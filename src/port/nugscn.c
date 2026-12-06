@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "gameplay/roomlook.h"
 #include "gfx/packet.h"
 #include "gfx/rndr.h"
 #include "nw_convert.h"
@@ -120,11 +121,34 @@ static void *nw_gscn_gpu_add(void *obj, bool ok, NwGpuOp upload, NwGpuOp free)
     return obj;
 }
 
-static NwGpuMesh *nw_gscn_mesh(void *stream, int size, bool ot)
+/* held until nw_room_look_place */
+static struct {
+    NwGpuMesh *mesh;
+    int obj, mtl;
+} *nw_gscn_held;
+static int nw_gscn_nheld, nw_gscn_heldcap;
+
+static NwGpuMesh *nw_gscn_mesh(void *stream, int size, bool ot, int obj, int mtl)
 {
     NwGpuMesh *mesh = SDL_calloc(1, sizeof(*mesh));
     bool ok = mesh && (ot ? nw_vif_otbatch(&mesh->mesh, stream, (size_t)size)
                           : nw_vif_decode(&mesh->mesh, stream, (size_t)size));
+    if (ok && nw_room_look_loading() && nw_room_look_mesh(obj, mtl, &mesh->mesh)) {
+        if (nw_gscn_nheld == nw_gscn_heldcap) {
+            int cap = nw_gscn_heldcap ? nw_gscn_heldcap * 2 : 32;
+            void *held = SDL_realloc(nw_gscn_held, (size_t)cap * sizeof(*nw_gscn_held));
+            if (!held) {
+                return nw_gscn_gpu_add(mesh, ok, NW_GPU_UPLOAD_MESH, NW_GPU_FREE_MESH);
+            }
+            nw_gscn_held = held;
+            nw_gscn_heldcap = cap;
+        }
+        nw_gscn_held[nw_gscn_nheld].mesh = mesh;
+        nw_gscn_held[nw_gscn_nheld].obj = obj;
+        nw_gscn_held[nw_gscn_nheld++].mtl = mtl;
+        nw_heap_side_gpu(gscene_side, NW_GPU_FREE_MESH, mesh);
+        return mesh;
+    }
     return nw_gscn_gpu_add(mesh, ok, NW_GPU_UPLOAD_MESH, NW_GPU_FREE_MESH);
 }
 
@@ -216,7 +240,8 @@ void ReadTextureSet(int fh)
         }
         void *data = NuMemFileAddr(fh);
         NuMemFileSeek(fh, size, 1);
-        gscene->tids[i] = NuTexCreateNative(data);
+        NwTexRecolour look = nw_room_look_loading() ? nw_room_look_texture(i) : NULL;
+        gscene->tids[i] = look ? nw_tex_create_native(data, look, NULL) : NuTexCreateNative(data);
     }
 }
 
@@ -231,6 +256,9 @@ void ReadMaterialSet(int fh)
         NW_FILE_X(numtl_s, mtl, NuMemFileAddr(fh));
         NuMemFileSeek(fh, sizeof(nw_ps2_numtl_s), 1);
         gscene->mtls[i] = mtl;
+        if (nw_room_look_loading()) {
+            nw_room_look_material(i, mtl->tid, mtl);
+        }
         if (mtl->tid == -1) {
             mtl->tid = 0;
         } else {
@@ -302,7 +330,8 @@ void ReadObjSet(int fh)
                     }
                     NuFileReadInt(fh);
                     int skip = NuFileReadInt(fh);
-                    geom->mtl = gscene->mtls[nw_gscn_ix(NuFileReadInt(fh), gscene->nummtl)];
+                    int mtl = nw_gscn_ix(NuFileReadInt(fh), gscene->nummtl);
+                    geom->mtl = gscene->mtls[mtl];
                     NuMemFileSeek(fh, skip, 1);
                     size = NuFileReadInt(fh);
                     if (size & 0xF) {
@@ -314,7 +343,7 @@ void ReadObjSet(int fh)
                         geom->tristream = NuMemFileAddr(fh);
                     }
                     nw_heap_side_hole(gscene_side, NuMemFileAddr(fh), (size_t)size, "geometry DMA chain");
-                    geom->dmastream = nw_gscn_mesh(NuMemFileAddr(fh), size, geom->tristream != NULL);
+                    geom->dmastream = nw_gscn_mesh(NuMemFileAddr(fh), size, geom->tristream != NULL, i, mtl);
                     NuMemFileSeek(fh, size, 1);
                 }
                 gobj->tricount = tricount;
@@ -471,6 +500,7 @@ struct nugscn_s *NuGScnLoadFix(void)
         }
         gscene_side = nw_heap_side();
         nw_heap_side_own(gscene_side, data, data + size);
+        nw_room_look_begin(filename);
         nw_gscn_lo = data;
         nw_gscn_hi = data + size;
         gscene = NW_GSCN_NEW(nugscn_s, 1);
@@ -579,6 +609,12 @@ struct nugscn_s *NuGScnLoadFix(void)
                 }
                 NuFileEndBlkRead(fh);
                 NuMemFileClose(fh);
+                for (int i = 0; i < nw_gscn_nheld; i++) {
+                    nw_room_look_place(gscene, nw_gscn_held[i].obj, nw_gscn_held[i].mtl, &nw_gscn_held[i].mesh->mesh);
+                    nw_gpu_queue(NW_GPU_UPLOAD_MESH, nw_gscn_held[i].mesh);
+                }
+                nw_gscn_nheld = 0;
+                nw_room_look_end();
             }
             *buffer = (char *)(((uintptr_t)*buffer + 0xF) & ~(uintptr_t)0xF);
             nw_heap_side_own(gscene_side, data, *buffer);

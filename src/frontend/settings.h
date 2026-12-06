@@ -48,6 +48,7 @@ typedef struct NwSettings {
     bool first_boss_cut;
     bool vehicle_hints;
     bool bug_fixes;
+    bool holiday;
     int master_volume;   /* 0-100 over the game's own volumes */
     int voice_volume;
     bool discord;

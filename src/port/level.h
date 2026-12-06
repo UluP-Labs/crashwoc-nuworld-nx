@@ -25,6 +25,8 @@ int nw_cutscene_pending(void);
 void nw_cutscene_play(int i);
 bool nw_cutscene_route(int next);
 
+/* LData index or file name, -1: none */
+int nw_level_index(const char *name);
 /* --level: LData indices or file names, comma-separated ("intro" first is NEW GAME); false when the disc lacks one. */
 bool nw_level_start(const char *names);
 int nw_level_final(void);
