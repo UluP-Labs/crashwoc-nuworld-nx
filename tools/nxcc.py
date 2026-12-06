@@ -59,6 +59,7 @@ def main(argv: list[str]) -> int:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import softdouble  # noqa: E402
 
+        softdouble.INLINE_FPU = True
         return softdouble.main([CLANG, *args])
     return subprocess.run([CLANG, *args]).returncode
 

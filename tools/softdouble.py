@@ -59,6 +59,45 @@ SQRT = "@llvm.sqrt.f32("
 VU0 = re.compile(r"vu0", re.I)
 
 
+# Switch (tools/nxcc.py): nw_fpu_add/sub written into the function instead of called. The same guard as
+# src/hle/eefpu.c, then the add itself under the thread's rounding: no call, so no spills of the registers a call
+# clobbers around every float add.
+INLINE_FPU = False
+INLINE_OPS = {"nw_fpu_add": "fadd", "nw_fpu_sub": "fsub"}
+_inline_n = 0
+
+
+def inline_guard(a: str, b: str) -> tuple[list[str], str, str]:
+    """IR for nw_fpu_guard(&a, &b): the operands' low bits past one guard bit of the larger one's exponent, cut."""
+    global _inline_n
+    _inline_n += 1
+    p = f"%nwfpu.{_inline_n}."
+    ir = [
+        f"{p}ia = bitcast {a} to i32",
+        f"{p}ib = bitcast {b} to i32",
+        f"{p}ea = lshr i32 {p}ia, 23",
+        f"{p}ea8 = and i32 {p}ea, 255",
+        f"{p}eb = lshr i32 {p}ib, 23",
+        f"{p}eb8 = and i32 {p}eb, 255",
+        f"{p}d = sub i32 {p}ea8, {p}eb8",
+        f"{p}nd = sub i32 {p}eb8, {p}ea8",
+    ]
+    # x is the smaller operand by n = its exponent's distance: n >= 25 keeps its sign, 1..24 cuts below bit n - 1.
+    for x, n in (("b", "d"), ("a", "nd")):
+        ir += [
+            f"{p}s{x}0 = add i32 {p}{n}, -1",
+            f"{p}s{x} = and i32 {p}s{x}0, 31",
+            f"{p}m{x}0 = shl i32 -1, {p}s{x}",
+            f"{p}big{x} = icmp sge i32 {p}{n}, 25",
+            f"{p}m{x}1 = select i1 {p}big{x}, i32 -2147483648, i32 {p}m{x}0",
+            f"{p}cut{x} = icmp sgt i32 {p}{n}, 0",
+            f"{p}m{x} = select i1 {p}cut{x}, i32 {p}m{x}1, i32 -1",
+            f"{p}g{x} = and i32 {p}i{x}, {p}m{x}",
+            f"{p}f{x} = bitcast i32 {p}g{x} to float",
+        ]
+    return ir, f"float {p}fa", f"float {p}fb"
+
+
 class Unsupported(Exception):
     pass
 
@@ -81,7 +120,7 @@ def operands(text: str, start: int) -> tuple[list[str], int]:
 
 
 def rewrite_line(line: str, fn: str, used: set[str], fpu: bool = True) -> str:
-    out, pos = [], 0
+    out, pos, pre = [], 0, []
     for m in CONSTRAINED.finditer(line):
         op, over = m.group(1), m.group(2)
         helper = HELPERS.get((op, over))
@@ -96,11 +135,19 @@ def rewrite_line(line: str, fn: str, used: set[str], fpu: bool = True) -> str:
         name, n = helper
         args, end = operands(line, m.end() - 1)
         out.append(line[pos:m.start()])
-        out.append(f"@{name}({', '.join(args[:n])})")
+        if INLINE_FPU and name in INLINE_OPS:
+            ir, a, b = inline_guard(args[0], args[1])
+            indent = line[:len(line) - len(line.lstrip())]
+            pre += [indent + i for i in ir]
+            # dynamic: the add rounds as the thread's FPCR says (toward zero), never folded as if to nearest
+            out.append(f"@llvm.experimental.constrained.{INLINE_OPS[name]}.f32({a}, {b}, "
+                       f"metadata !\"round.dynamic\", {args[3]})")
+        else:
+            out.append(f"@{name}({', '.join(args[:n])})")
+            used.add(name)
         pos = end
-        used.add(name)
     out.append(line[pos:])
-    return "".join(out)
+    return "\n".join([*pre, "".join(out)])
 
 
 def rewrite(ir: str, fpu: bool = True) -> str:
