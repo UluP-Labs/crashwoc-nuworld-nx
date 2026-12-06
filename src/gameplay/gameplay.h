@@ -296,6 +296,7 @@ typedef struct NwProfile {
     bool vehicle_hints;
     bool subtitles, title_subtitles;
     bool bug_fixes;
+    bool holiday;
     bool hitboxes;      /* not saved */
     bool boss_pics;     /* not saved */
     bool level_previews;

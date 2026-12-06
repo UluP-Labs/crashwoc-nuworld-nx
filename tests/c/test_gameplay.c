@@ -26,12 +26,15 @@
 #include "gameplay/gameplay.h"
 #include "gameplay/ground.h"
 #include "gameplay/hazards.h"
+#include "gameplay/holiday.h"
 #include "gameplay/hubgem.h"
 #include "gameplay/jetpack.h"
 #include "gameplay/line2d.h"
 #include "gameplay/mech.h"
 #include "gameplay/monkeybars.h"
+#include "gameplay/nwscene.h"
 #include "gameplay/plane.h"
+#include "gameplay/roomlook.h"
 #include "gameplay/slidespin.h"
 #include "gameplay/steadycam.h"
 #include "gameplay/submarine.h"
@@ -46,8 +49,11 @@
 #include "numath/nuvec.h"
 #include "nups2/ps2ctl.h"
 #include "port/hz.h"
+#include "port/level.h"
 #include "port/presence.h"
 
+extern const unsigned char nw_holiday_christmas_look_toml[];
+extern const size_t nw_holiday_christmas_look_toml_size;
 extern struct MoveInfo CrashMoveInfo;
 extern struct MoveInfo CocoMoveInfo;
 extern struct MoveInfo MechMoveInfo;
@@ -270,6 +276,95 @@ static void boss_health(void)
     CHECK(nw_profile.boss_health);
     nw_gameplay_swap();
     CHECK(!nw_profile.boss_health);
+}
+
+static void holiday(void)
+{
+    CHECK(nw_holiday_pick(11, 30) == NW_SEASON_NONE);
+    CHECK(nw_holiday_pick(12, 1) == NW_SEASON_CHRISTMAS);
+    CHECK(nw_holiday_pick(12, 31) == NW_SEASON_CHRISTMAS);
+    CHECK(nw_holiday_pick(1, 1) == NW_SEASON_NONE);
+    CHECK(nw_holiday_data(NW_SEASON_NONE) == NULL);
+    const NwSeasonData *d = nw_holiday_data(NW_SEASON_CHRISTMAS);
+    CHECK(d && d->from == 1201 && d->to == 1231 && SDL_strcmp(d->level, "hub") == 0);
+    CHECK(d && nw_level_index(d->level) == 0x25 && nw_level_index("37") == 0x25 && nw_level_index("nowhere") < 0);
+    CHECK(d && d->snow.layers == 10 && d->snow.flakes == 512 && d->snow.range == 15.0f && d->snow.size == 512.0f);
+    CHECK(d && d->menu.ncolours == 3 && d->menu.colour[0][0] == 0xE0 && d->menu.colour[1][1] == 0xC0);
+    CHECK(d && d->props.nblink == 4 && d->props.blink_ms > 0 && d->props.lit <= d->props.nblink);
+    NwScene scene;
+    CHECK(d && d->props.scene && nw_scene_read(&scene, d->props.scene, d->props.size));
+    CHECK(scene.nobjects >= 22 && scene.nimages == 1);
+    int garland = nw_scene_material(&scene, "garland");
+    CHECK(garland >= 0 && scene.material[garland].image == 0 && nw_scene_material(&scene, "plain") >= 0);
+    for (int b = 0; d && b < d->props.nblink; b++) {
+        CHECK(nw_scene_material(&scene, d->props.blink[b]) >= 0);
+    }
+    size_t tris = 0;
+    for (uint32_t o = 0; o < scene.nobjects; o++) {
+        const NwSceneObject *obj = &scene.object[o];
+        CHECK(obj->name[0] && obj->mtx[3][3] == 1.0f && obj->mtx[3][1] > 7.0f && obj->mtx[3][1] < 12.0f);
+        for (uint32_t i = 0; i < scene.mesh[obj->mesh].nparts; i++) {
+            tris += scene.mesh[obj->mesh].part[i].mesh.ntris;
+        }
+    }
+    CHECK(tris > 1000);
+    const uint8_t *png = scene.image[0].png;
+    CHECK(scene.image[0].size > 8 && SDL_memcmp(png, "\x89PNG", 4) == 0);
+    nw_scene_free(&scene);
+    static const char cut[] = "NWS1\x00\x00\x00\x00\x01\x00\x00\x00garland";
+    CHECK(!nw_scene_read(&scene, (const uint8_t *)cut, sizeof(cut) - 1) && scene.nmaterials == 0);
+
+    static const char wrap[] = "from = \"12-24\"\nto = \"01-06\"\nlevel = \"hub\"\n[snow]\nlayers = 0\nflakes = 1\n"
+                               "range_milli = 1000\nsize_milli = 1000\ndensity_milli = 0\nfall_milli = 0\n"
+                               "sway_milli = 0\ncolour = 0\n[menu]\nselect = []\n[props]\nblink = []\nblink_ms = 100\n"
+                               "lit = 0\ndim_percent = 0\n";
+    NwSeasonData t;
+    CHECK(nw_holiday_parse(&t, wrap, sizeof(wrap) - 1) && t.from == 1224 && t.to == 106 && !t.menu.ncolours &&
+          !t.props.nblink && !t.props.scene);
+    static const char bad[] = "from = \"13-01\"\nto = \"01-06\"\n";
+    CHECK(!nw_holiday_parse(&t, bad, sizeof(bad) - 1));
+    static const char lit[] = "from = \"12-24\"\nto = \"01-06\"\nlevel = \"hub\"\n[snow]\nlayers = 0\nflakes = 1\n"
+                              "range_milli = 1000\nsize_milli = 1000\ndensity_milli = 0\nfall_milli = 0\n"
+                              "sway_milli = 0\ncolour = 0\n[menu]\nselect = []\n[props]\nblink = [\"a\"]\n"
+                              "blink_ms = 100\nlit = 2\ndim_percent = 0\n";
+    CHECK(!nw_holiday_parse(&t, lit, sizeof(lit) - 1));
+
+    NwRoomLook look;
+    nw_room_look_default(&look);
+    CHECK(nw_room_look_parse(&look, (const char *)nw_holiday_christmas_look_toml, nw_holiday_christmas_look_toml_size));
+    CHECK(!look.grey_vertices && look.dark_keep > 0 && look.dark_keep < 100 && !look.pedestals && !look.logo);
+    size_t size = 0;
+    char *text = nw_room_look_text(&look, &size);
+    NwRoomLook back;
+    nw_room_look_default(&back);
+    CHECK(text && nw_room_look_parse(&back, text, size) && back.dark_keep == look.dark_keep);
+    SDL_free(text);
+
+    CHECK(!nw_holiday_force("easter"));
+    CHECK(nw_holiday_force("christmas") && nw_holiday_forced() == NW_SEASON_CHRISTMAS);
+    s32 level = Level;
+    nw_holiday_level();
+    Level = 0x25;
+    nw_profile_apply(&(NwProfile){ .holiday = true });
+    CHECK(nw_holiday_season() == NW_SEASON_CHRISTMAS && nw_holiday_menu_season() == NW_SEASON_CHRISTMAS);
+    CHECK(nw_holiday_snowfall() == &d->snow && nw_holiday_props() == &d->props && nw_holiday_menu_theme() == &d->menu);
+    Level = 7;
+    CHECK(nw_holiday_season() == NW_SEASON_NONE && nw_holiday_menu_season() == NW_SEASON_CHRISTMAS);
+    CHECK(!nw_holiday_snowfall() && !nw_holiday_props() && nw_holiday_menu_theme() == &d->menu);
+    Level = 0x25;
+    nw_profile_apply(&(NwProfile){ 0 });
+    CHECK(nw_holiday_season() == NW_SEASON_NONE && nw_holiday_menu_season() == NW_SEASON_NONE);
+    CHECK(!nw_holiday_snowfall() && !nw_holiday_props() && !nw_holiday_menu_theme());
+    nw_menu_theme_scope(true);
+    CHECK(nw_menu_theme_table(NULL, 0) == NULL);
+    nw_menu_theme_scope(false);
+    CHECK(nw_holiday_force("off") && nw_holiday_forced() == NW_SEASON_NONE);
+    nw_holiday_level();
+    nw_profile_apply(&(NwProfile){ .holiday = true });
+    CHECK(nw_holiday_season() == NW_SEASON_NONE);
+    CHECK(nw_holiday_force("auto") && nw_holiday_forced() == -1);
+    nw_profile_apply(&(NwProfile){ 0 });
+    Level = level;
 }
 
 static void boss_pics(void)
@@ -4447,6 +4542,7 @@ int main(void)
     air_indicator();
     boss_health();
     boss_pics();
+    holiday();
     vehicle_hints();
     vehicle_hints_once();
     steadycam();

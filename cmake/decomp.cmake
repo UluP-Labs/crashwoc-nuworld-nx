@@ -159,8 +159,8 @@ set(nw_game_sources ${nw_dataimage} src/gfx/dma.c src/gfx/fx2.c src/gfx/nulight.
   src/gameplay/camera.c src/gameplay/chase.c src/gameplay/cheats.c src/gameplay/crash.c src/gameplay/creature.c src/gameplay/credits.c src/gameplay/cut.c src/gameplay/debris.c
   src/gameplay/edbits.c src/gameplay/edges.c src/gameplay/firefly.c src/gameplay/fixes.c
   src/gameplay/game.c src/gameplay/game_obj.c src/gameplay/gems.c src/gameplay/gameplay.c src/gameplay/gcutscn.c src/gameplay/ground.c src/gameplay/hazards.c
-  src/gameplay/hitboxes.c src/gameplay/hubcrunch.c src/gameplay/hubgem.c src/gameplay/jeep.c src/gameplay/jetpack.c src/gameplay/line2d.c src/gameplay/mech.c src/gameplay/minigame.c src/gameplay/monkeybars.c
-  src/gameplay/move.c src/gameplay/numtl.c src/gameplay/nurndr.c src/gameplay/panel.c src/gameplay/plane.c src/gameplay/previews.c src/gameplay/slidespin.c src/gameplay/spacefighter.c
+  src/gameplay/hitboxes.c src/gameplay/holiday.c src/gameplay/hubcrunch.c src/gameplay/hubgem.c src/gameplay/jeep.c src/gameplay/jetpack.c src/gameplay/line2d.c src/gameplay/mech.c src/gameplay/menutheme.c src/gameplay/minigame.c src/gameplay/monkeybars.c
+  src/gameplay/move.c src/gameplay/numtl.c src/gameplay/nurndr.c src/gameplay/nwscene.c src/gameplay/panel.c src/gameplay/plane.c src/gameplay/previews.c src/gameplay/props.c src/gameplay/roomlook.c src/gameplay/slidespin.c src/gameplay/snowfall.c src/gameplay/spacefighter.c
   src/gameplay/steadycam.c src/gameplay/submarine.c
   src/gameplay/terrain.c src/gameplay/timetrial.c src/gameplay/titlemenu.c src/gameplay/tweak.c src/gameplay/vehicle.c src/gameplay/vehiclehints.c
   src/platform/highheap.c
@@ -171,6 +171,17 @@ list(FILTER nw_game_sources INCLUDE REGEX "\\.c$")
 add_library(nuworld_game STATIC $<TARGET_OBJECTS:nuworld_decomp> ${nw_game_sources})
 nw_embed_dir(nuworld_game nw_prompt_icons ${CMAKE_CURRENT_SOURCE_DIR}/assets/prompts)
 nw_embed(nuworld_game nw_hubgem_toml ${CMAKE_CURRENT_SOURCE_DIR}/assets/hubgem.toml)
+nw_embed(nuworld_game nw_room_look_toml ${CMAKE_CURRENT_SOURCE_DIR}/assets/roomlook.toml)
+nw_embed(nuworld_game nw_holiday_christmas_toml ${CMAKE_CURRENT_SOURCE_DIR}/assets/holiday/christmas.toml)
+nw_embed(nuworld_game nw_holiday_christmas_look_toml
+  ${CMAKE_CURRENT_SOURCE_DIR}/assets/holiday/christmas_look.toml)
+set(nw_holiday_christmas_scene ${nw_gen}/nw_holiday_christmas.nws)
+add_custom_command(OUTPUT ${nw_holiday_christmas_scene}
+  COMMAND ${Python3_EXECUTABLE} ${nw_tools}/scene_mesh.py ${CMAKE_CURRENT_SOURCE_DIR}/assets/holiday/christmas.glb
+    ${nw_holiday_christmas_scene}
+  DEPENDS ${nw_tools}/scene_mesh.py ${CMAKE_CURRENT_SOURCE_DIR}/assets/holiday/christmas.glb
+  VERBATIM)
+nw_embed(nuworld_game nw_holiday_christmas_nws ${nw_holiday_christmas_scene})
 set(nw_title_logo ${nw_gen}/nw_title_logo.ghg)
 add_custom_command(OUTPUT ${nw_title_logo}
   COMMAND ${Python3_EXECUTABLE} ${nw_tools}/title_logo.py ${CMAKE_CURRENT_SOURCE_DIR}/assets/branding/nuworld-icon.svg

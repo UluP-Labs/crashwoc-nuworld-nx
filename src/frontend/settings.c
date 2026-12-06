@@ -358,6 +358,8 @@ static const NwSettingKey nw_settings_keys[] = {
               "that blow up Coco's ship, Crashteroids' time trial clock still there after stations are hit, half a "
               "second of silence each time the music loops, Crash's legs missing when he is cut in half in Wizards "
               "and Lizards and Weathering Heights" },
+    { .table = "game", .name = "holiday", .kind = NW_SETTING_BOOL, NW_FIELD(holiday),
+      .help = "true: seasonal Warp Room decorations (Christmas: 1-31 December)" },
     { .table = "game", .sub = "movement", .name = "monkey_bar_speed", .kind = NW_SETTING_INT,
       NW_FIELD(movement.monkey_bar_speed), .lo = 100, .hi = 500,
       .help = "100-500, Crash's monkey bar speed, % of PS2; N. Hanced: 335" },
@@ -435,6 +437,7 @@ void nw_settings_defaults(NwSettings *s)
     s->first_boss_cut = true;
     s->vehicle_hints = true;
     s->bug_fixes = true;
+    s->holiday = true;
     s->master_volume = 100;
     s->voice_volume = 100;
     s->discord = true;

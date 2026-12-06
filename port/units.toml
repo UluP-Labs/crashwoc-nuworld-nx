@@ -93,7 +93,7 @@ schema = 1
 
 "gamelib/terrain" = { treatment = "compile", override = ["ReadTerrain"], wrap = ["NewTerrainScaleY", "TerrainImpact",
     "HitWallSpline"] }
-"gamelib/debris" = { treatment = "compile", wrap = ["DebrisCollisionCheck"] }
+"gamelib/debris" = { treatment = "compile", wrap = ["DebrisCollisionCheck", "DebrisDraw"] }
 "gamelib/edptl" = { treatment = "editor", runtime = ["ParticleReset", "edppDestroyAll*",
     "edppRegisterPointerToGameCharLocation", "edppLoadEffects", "edppMergeEffects", "edppRestartAllEffectsInLevel",
     "FileLoadSingleEffectType", "UpdateTotalPtls", "TidyAllEffects", "edppDetermineNearest"], drop = ["*MemCard*"] }
@@ -131,16 +131,17 @@ schema = 1
 "nusound/nusound" = { treatment = "compile" }
 
 "game/main" = { treatment = "compile", rename = { main = "nw_game_main" }, wrap = ["MiniGameReset", "MiniGame",
-    "MiniGameRender", "MiniGameRenderScore", "DoInput", "DrawFade"] }
+    "MiniGameRender", "MiniGameRenderScore", "DoInput", "DrawFade", "DrawWorld"] }
 "game/particle" = { treatment = "compile" }
 "game/listman" = { treatment = "compile" }
 "game/creature" = { treatment = "compile", wrap = ["CloseCreatures", "DrawCreatures", "LoadCharacterModels",
     "MovePlayer", "PlayerStartPos"] }
 "game/inst" = { treatment = "compile" }
 "game/camera" = { treatment = "compile", wrap = ["MoveGameCamera"] }
-"game/game" = { treatment = "compile", wrap = ["CheckFinish", "DefaultTimeTrialNames", "DrawMenu", "DrawTransporters",
-    "GetMenuInfo", "HitWumpa", "HubDrawItems", "InitObjectTable", "NewGame", "NewLevelTime", "ProcMenu", "SeekRot",
-    "StartTimeTrial", "UpdateWumpa"], expose = ["dme_sx"] }
+"game/game" = { treatment = "compile", wrap = ["CheckFinish", "DefaultTimeTrialNames", "DrawMenu", "DrawMenuEntry",
+    "DrawMenuEntry2", "DrawNameInputTable", "DrawTransporters", "GetMenuInfo", "HitWumpa", "HubDrawItems",
+    "InitObjectTable", "NewGame", "NewLevelTime", "ProcMenu", "SeekRot", "StartTimeTrial",
+    "UpdateWumpa"], expose = ["dme_sx"] }
 "game/crate" = { treatment = "compile", override = ["AddQuad3DrotXYZ"] }
 "game/game_obj" = { treatment = "compile", wrap = ["MoveLoopXZ", "PlayerCreatureCollisions", "ObjectRotation",
     "UpdateProjectiles", "AddProjectile", "WumpaCollisions", "PickupItem", "CrateCollisions"] }

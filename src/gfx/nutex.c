@@ -58,8 +58,13 @@ static int nw_log2(int size)
     return shift;
 }
 
-/* An unknown header version takes a slot it never marks valid, as retail. */
 int NuTexCreateNative(void *data)
+{
+    return nw_tex_create_native(data, NULL, NULL);
+}
+
+/* An unknown header version takes a slot it never marks valid, as retail. */
+int nw_tex_create_native(void *data, NwTexRecolour recolour, const void *user)
 {
     const uint8_t *hdr = data;
     int slot = NuTexFindFreeSlot();
@@ -115,6 +120,39 @@ int NuTexCreateNative(void *data)
     if (!gpu || !nw_tex_decode(&gpu->tex, data, (size_t)(chunk - (uint8_t *)data))) {
         NuErrorProlog(nutex_srcfile, 0)("texture %d: %s", slot + 1, gpu ? SDL_GetError() : "out of memory");
     }
+    if (recolour) {
+        recolour(&gpu->tex, user);
+    }
     nw_ps2tx_set(ps2tex, gpu);
     return slot + 1;
+}
+
+bool nw_tex_recolour(int tid, NwTexRecolour recolour, const void *user)
+{
+    const NwGpuTex *old = nw_rndr_texture(tid);
+    if (!old) {
+        return false;
+    }
+    NwGpuTex *gpu = SDL_calloc(1, sizeof(*gpu));
+    if (!gpu) {
+        return false;
+    }
+    gpu->tex = old->tex;
+    for (uint32_t i = 0; i < gpu->tex.nlevels; i++) {
+        const NwTexLevel *l = &old->tex.levels[i];
+        size_t n = (size_t)l->width * l->height * (old->tex.ncolours ? 1 : 4);
+        gpu->tex.levels[i].texels = SDL_malloc(n);
+        if (!gpu->tex.levels[i].texels) {
+            for (uint32_t k = i + 1; k < NW_TEX_LEVELS; k++) {
+                gpu->tex.levels[k].texels = NULL;
+            }
+            nw_tex_free(&gpu->tex);
+            SDL_free(gpu);
+            return false;
+        }
+        memcpy(gpu->tex.levels[i].texels, l->texels, n);
+    }
+    recolour(&gpu->tex, user);
+    nw_ps2tx_set(&TexList[tid - 1].ps2tex, gpu);
+    return true;
 }

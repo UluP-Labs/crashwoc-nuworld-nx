@@ -7,6 +7,7 @@
 
 #include "game/font3d.h"
 #include "game/gametypes.h"
+#include "gameplay/holiday.h"
 #include "gfx/interp.h"
 #include "gfx/rndr.h"
 #include "nu3d/nugobj.h"
@@ -527,8 +528,9 @@ void Text3D(char *txt, f32 x, f32 y, f32 z, f32 scalex, f32 scaley, f32 scalez, 
         x = x - (dx * w * 0.5f - dx * 0.5f);
     }
     struct numtl_s **grey = colour == NW_FONT3D_GREY ? nw_font3d_grey_table() : NULL;
+    struct numtl_s **theme = nw_menu_theme_table(nw_holiday_menu_theme(), colour);
     i = ((u32)colour < 5) ? colour : 0;
-    nurndr_forced_mtl_table = grey ? grey : &Font3DMtlTab[i][0];
+    nurndr_forced_mtl_table = theme ? theme : grey ? grey : &Font3DMtlTab[i][0];
     font3d_xleft = x - dx * 0.5f;
 
     for (i = 0; i < l; i++) {

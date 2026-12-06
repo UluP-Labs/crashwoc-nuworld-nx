@@ -38,6 +38,7 @@
 #endif
 #include "frontend/video.h"
 #include "gameplay/gameplay.h"
+#include "gameplay/holiday.h"
 #include "gameplay/minigame.h"
 #include "gameplay/previews.h"
 #include "gfx/backend.h"
@@ -573,6 +574,14 @@ static bool nw_run_retail(void)
     return nw_pad_script || !nw_rev;
 }
 
+/* also in retail runs: draw only */
+static void nw_holiday_forced_on(void)
+{
+    if (nw_holiday_forced() > 0) {
+        nw_profile_apply(&(NwProfile){ .holiday = true });
+    }
+}
+
 static void nw_overlay_conflict(void *user, const char *key)
 {
     nw_log_warn(NW_LOG_LOAD, "--overlay %s: %s is in an earlier overlay too; this one wins", (const char *)user, key);
@@ -1093,6 +1102,7 @@ static void nw_boot_request(const NwSettings *s, bool hitboxes, bool boss_pics, 
                                      .subtitles = s->subtitles,
                                      .title_subtitles = s->title_subtitles,
                                      .bug_fixes = s->bug_fixes,
+                                     .holiday = s->holiday,
                                      .hitboxes = hitboxes,
                                      .boss_pics = boss_pics,
                                      .level_previews = level_previews });
@@ -1366,6 +1376,7 @@ static int nw_boot(const char *data_dir, int hardware_speed, float aspect, NwPla
     if (nw_run_retail()) {
         nw_log_info(NW_LOG_APP, "%s plays the retail game: no [game] switches",
                     nw_pad_script ? "--pad-script" : "--revision 1.03");
+        nw_holiday_forced_on();
     } else {
         nw_profile_apply(&(NwProfile){ .title_menu = !settings.retail_menu,
                                        .movement = settings.movement,
@@ -1382,6 +1393,7 @@ static int nw_boot(const char *data_dir, int hardware_speed, float aspect, NwPla
                                        .subtitles = settings.subtitles,
                                        .title_subtitles = settings.title_subtitles,
                                        .bug_fixes = settings.bug_fixes,
+                                       .holiday = settings.holiday,
                                        .boss_pics = true,
                                        .level_previews = true });
     }
@@ -1436,6 +1448,7 @@ static int nw_boot(const char *data_dir, int hardware_speed, float aspect, NwPla
         nw_debug_action("Debug", "Start Minigame", SDL_SCANCODE_UNKNOWN, nw_boot_minigame, NULL);
     }
     nw_debug_toggle("Debug", "WOMBAT cheat", &settings.wombat);
+    nw_debug_toggle("Debug", "Holiday changes", &settings.holiday);
     if (!nw_run_retail()) {
         nw_debug_toggle("Debug", "Hitboxes", &hitboxes);
         nw_debug_toggle("Debug", "Boss pictures in the hub", &boss_pics);
@@ -1545,7 +1558,8 @@ static int nw_boot(const char *data_dir, int hardware_speed, float aspect, NwPla
                  settings.vehicle_hints != applied.vehicle_hints ||
                  settings.subtitles != applied.subtitles ||
                  settings.title_subtitles != applied.title_subtitles ||
-                 settings.bug_fixes != applied.bug_fixes)) {
+                 settings.bug_fixes != applied.bug_fixes ||
+                 settings.holiday != applied.holiday)) {
                 nw_boot_request(&settings, hitboxes, boss_pics, level_previews);
                 hitboxes_shown = hitboxes;
                 boss_pics_shown = boss_pics;
@@ -1639,6 +1653,7 @@ static int nw_capture(const char *data_dir, const char *list, const char *dir, b
     SDL_HideWindow(platform.window);
     SDL_GL_SetSwapInterval(0);
     nw_stub_set_continue(true);
+    nw_holiday_forced_on();
     if (!nw_game_start(nw_game_main, 1, nw_game_argv)) {
         fprintf(stderr, NW_APP_NAME ": no game thread: %s\n", SDL_GetError());
         nw_window_close(&platform);
@@ -1985,7 +2000,8 @@ int main(int argc, char *argv[])
              strcmp(argv[i], "--level") == 0 || strcmp(argv[i], "--pad-script") == 0 ||
              strcmp(argv[i], "--aspect") == 0 || strcmp(argv[i], "--revision") == 0 ||
              strcmp(argv[i], "--overlay") == 0 || strcmp(argv[i], "--log") == 0 ||
-             strcmp(argv[i], "--log-file") == 0 || strcmp(argv[i], "--crash-test") == 0) &&
+             strcmp(argv[i], "--log-file") == 0 || strcmp(argv[i], "--crash-test") == 0 ||
+             strcmp(argv[i], "--holiday") == 0) &&
             i + 1 >= argc) {
             fprintf(stderr, NW_APP_NAME ": %s needs a value\n", argv[i]);
             return 2;
@@ -2075,6 +2091,11 @@ int main(int argc, char *argv[])
         } else if (strcmp(argv[i], "--revision") == 0) {
             if (!nw_rev_set(argv[++i])) {
                 fprintf(stderr, NW_APP_NAME ": --revision takes 1.03 or late\n");
+                return 2;
+            }
+        } else if (strcmp(argv[i], "--holiday") == 0) {
+            if (!nw_holiday_force(argv[++i])) {
+                fprintf(stderr, NW_APP_NAME ": --holiday takes auto, off or christmas\n");
                 return 2;
             }
         } else if (strcmp(argv[i], "--log") == 0) {
