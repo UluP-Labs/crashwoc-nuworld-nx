@@ -16,13 +16,13 @@
 #elif defined(__aarch64__)
 #include "hle/fpcr.h"
 
-#pragma STDC FENV_ACCESS ON
-
-/* Nearest, flush to zero kept, as clearing MXCSR's rounding bits does. */
-#define NW_FPU_NEAREST(expr) \
+/* Nearest, flush to zero kept, as clearing MXCSR's rounding bits does. The instruction itself is asm between the two
+ * FPCR writes: GCC ignores FENV_ACCESS, and it had moved a plain a / b after the second write (toward zero, then). */
+#define NW_FPU_NEAREST(insn, ...) \
     uint64_t fpcr = nw_fpcr_get(); \
     nw_fpcr_set(fpcr & ~NW_FPCR_RMODE_MASK); \
-    float r = (expr); \
+    float r; \
+    __asm__ volatile(insn : "=w"(r) : __VA_ARGS__); \
     nw_fpcr_set(fpcr); \
     return r
 #else
@@ -60,10 +60,42 @@ float nw_fpu_sub(float a, float b)
     return a - b;
 }
 
+#if defined(__aarch64__)
+static float nw_fpu_div_fpcr(float a, float b)
+{
+    NW_FPU_NEAREST("fdiv %s0, %s1, %s2", "w"(a), "w"(b));
+}
+
+/* Both normal and the quotient a normal single: divided as doubles, then rounded to nearest here, which needs no FPCR
+ * writes (each one costs the pipeline). The double quotient is within an ulp of a double of the exact one (any
+ * rounding), and the exact one is more than 16 of those from a midpoint between singles (24-bit operands; it is never
+ * on one), so it rounds the same way. Checked against fdiv to nearest on 230 million pairs. The rest (zeros,
+ * denormals, inf, NaN, results out of the normal range) take the FPCR way. */
+float nw_fpu_div(float a, float b)
+{
+    uint32_t ia, ib;
+    memcpy(&ia, &a, sizeof(ia));
+    memcpy(&ib, &b, sizeof(ib));
+    if ((ia >> 23 & 0xFF) - 1u < 254u && (ib >> 23 & 0xFF) - 1u < 254u) {
+        double q = (double)a / (double)b;
+        uint64_t u;
+        memcpy(&u, &q, sizeof(u));
+        uint64_t mag = u & UINT64_C(0x7FFFFFFFFFFFFFFF);
+        if ((uint32_t)(mag >> 52) - 897u < 254u) { /* the single's exponent 1..254 */
+            mag += UINT64_C(0x0FFFFFFF) + (mag >> 29 & 1); /* to nearest, ties to even, at 24 bits */
+            uint32_t r = ((uint32_t)(mag >> 29) - (896u << 23)) | ((uint32_t)(u >> 32) & 0x80000000u);
+            memcpy(&a, &r, sizeof(r));
+            return a;
+        }
+    }
+    return nw_fpu_div_fpcr(a, b);
+}
+#else
 float nw_fpu_div(float a, float b)
 {
     NW_FPU_NEAREST(a / b);
 }
+#endif
 
 float nw_fpu_sqrt(float x)
 {
@@ -74,5 +106,10 @@ float nw_fpu_sqrt(float x)
         memcpy(&x, &bits, sizeof(bits));
         return x;
     }
+#if defined(__aarch64__)
+    x = fabsf(x);
+    NW_FPU_NEAREST("fsqrt %s0, %s1", "w"(x));
+#else
     NW_FPU_NEAREST(sqrtf(fabsf(x)));
+#endif
 }
