@@ -180,7 +180,7 @@ if(NW_SWITCH)
   get_target_property(nw_exe_src crashwoc-nuworld SOURCES)
   list(REMOVE_ITEM nw_exe_src src/platform/crash.c)
   set_property(TARGET crashwoc-nuworld PROPERTY SOURCES ${nw_exe_src} src/platform/switch/crash_switch.c
-    src/frontend/updatepanel.c)
+    src/platform/switch/prof_nx.c src/frontend/updatepanel.c)
 endif()
 target_include_directories(crashwoc-nuworld PRIVATE src)
 target_compile_options(crashwoc-nuworld PRIVATE -Wall -Wextra $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)

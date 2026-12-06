@@ -21,6 +21,7 @@
 #include "platform/prompts.h"
 #include "platform/update.h"
 #ifdef NW_SWITCH
+#include "platform/switch/prof_nx.h"
 #include "platform/switch/update_nx.h"
 #endif
 #include "vfs/extract.h"
@@ -1455,8 +1456,10 @@ static int nw_boot(const char *data_dir, int hardware_speed, float aspect, NwPla
         nw_debug_toggle("Debug", "New level previews in the hub", &level_previews);
     }
 #ifdef NW_SWITCH
-    bool perf = false;
+    bool perf = false, prof = false, prof_shown = false;
     nw_debug_toggle("Debug", "Performance overlay", &perf);
+    nw_debug_toggle("Debug", "CPU profiler (game thread)", &prof);
+    char *prof_root = nw_data_root(data_dir);
 #endif
     nw_backend_debug_menu();
     {
@@ -1611,8 +1614,20 @@ static int nw_boot(const char *data_dir, int hardware_speed, float aspect, NwPla
         SDL_GL_SwapWindow(platform.window);
 #ifdef NW_SWITCH
         nw_perf_frame(perf, perf_t0, perf_t1, SDL_GetTicksNS());
+        nw_switch_prof_poll(prof, prof_root);
+        if (!perf && (prof || prof_shown)) {
+            /* the performance overlay has the screen when it is on */
+            char text[96];
+            SDL_snprintf(text, sizeof(text), "CPU profiler: %u samples (turn it off to save)", nw_switch_prof_count());
+            nw_debug_overlay(prof ? text : NULL);
+            prof_shown = prof;
+        }
 #endif
     }
+#ifdef NW_SWITCH
+    nw_switch_prof_poll(false, prof_root); /* saves what it has */
+    SDL_free(prof_root);
+#endif
     nw_discord_stop();
     if (unsaved) {
         nw_boot_store(data_dir, &settings, fog_kept);

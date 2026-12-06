@@ -61,6 +61,7 @@ void nw_game_shutdown(void)
 /* The Switch: the game thread starts on its own core (1) instead of the main thread's (0), where the renderer runs;
  * it may still move to the others (src/platform/switch/crash_switch.c). */
 void nw_switch_thread_core(int core);
+void nw_switch_prof_register(void); /* src/platform/switch/prof_nx.c */
 
 /* Nanoseconds the game thread has spent waiting for vblanks, for the performance overlay (main.c). */
 static uint64_t nw_game_waited_ns;
@@ -105,6 +106,7 @@ static int SDLCALL nw_game_run(void *arg)
     (void)arg;
 #ifdef NW_SWITCH
     nw_switch_thread_core(1);
+    nw_switch_prof_register();
 #endif
     nw_game_host_enter();
     nw_game.entry(nw_game.argc, nw_game.argv);
