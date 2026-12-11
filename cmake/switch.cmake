@@ -13,7 +13,7 @@ add_compile_definitions(NW_SWITCH)
 # compares it with the newest release, and the homebrew menu shows it. -DNW_PORT_VERSION=1.2.9 makes a test build that
 # takes the newest release for an update.
 if(NOT NW_PORT_VERSION)
-  set(NW_PORT_VERSION "1.4")
+  set(NW_PORT_VERSION "1.5")
 endif()
 add_compile_definitions(NW_PORT_VERSION="${NW_PORT_VERSION}")
 
