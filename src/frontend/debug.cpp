@@ -6,6 +6,7 @@
 #include "app.h"
 #include "frontend/ui.h"
 #include "imgui.h"
+#include "imgui_impl_sdl3.h"
 
 extern "C" {
 #include "platform/paths.h"
@@ -17,6 +18,11 @@ extern "C" {
 }
 
 #define NW_DEBUG_ITEMS 96
+#ifdef SDL_PLATFORM_ANDROID
+#define NW_DEBUG_TOUCH true
+#else
+#define NW_DEBUG_TOUCH false
+#endif
 
 typedef enum NwDebugKind {
     NW_DEBUG_PANEL,
@@ -379,6 +385,11 @@ static void nw_debug_set_shown(bool shown)
     nw_debug.shown = shown;
     ImGui::GetIO().ClearInputKeys();
     ImGui::GetIO().ClearInputMouse();
+    if (NW_DEBUG_TOUCH && !shown) {
+        nw_debug.prompt = NULL;
+        ImGui::SetWindowFocus(NULL);
+        SDL_StopTextInput(SDL_GetKeyboardFocus());
+    }
 }
 
 static void nw_debug_key_panel(NwDebugItem *panel)
@@ -401,8 +412,14 @@ bool nw_debug_init(NwPlatform *p, const char *data_root)
     nw_debug.root = SDL_strdup(data_root);
     /* Mouse only: the keyboard and the pad are the game's. */
     ImGui::GetIO().ConfigFlags &= ~(ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad);
+    ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_Manual, NULL, 0);
     nw_debug.init = true;
     return true;
+}
+
+bool nw_debug_restore(void)
+{
+    return !nw_debug.init || nw_ui_restore();
 }
 
 void nw_debug_shutdown(void)
@@ -466,6 +483,9 @@ bool nw_debug_event(const SDL_Event *e)
         return false;
     }
     nw_ui_event(e);
+    if (NW_DEBUG_TOUCH && e->type == SDL_EVENT_SCREEN_KEYBOARD_HIDDEN) {
+        ImGui::SetWindowFocus(NULL);
+    }
     const ImGuiIO &io = ImGui::GetIO();
     switch (e->type) {
     case SDL_EVENT_MOUSE_MOTION:
@@ -494,7 +514,14 @@ bool nw_debug_wants_keyboard(void)
 
 void nw_debug_show(bool shown)
 {
-    nw_debug.shown = shown;
+    if (nw_debug.init) {
+        nw_debug_set_shown(shown);
+    }
+}
+
+bool nw_debug_open(void)
+{
+    return nw_debug.shown || nw_debug.prompt;
 }
 
 static void nw_debug_prompt_frame(void)
@@ -568,11 +595,20 @@ void nw_debug_frame(void)
     was_shown = nw_debug.shown;
 #endif
     nw_ui_begin();
+    bool close = false;
     if (nw_debug.shown && ImGui::BeginMainMenuBar()) {
         char rate[32];
         SDL_snprintf(rate, sizeof(rate), "%.0f fps", ImGui::GetIO().Framerate);
-        ImGui::TextDisabled(NW_APP_NAME);
-        nw_debug_menu("", 0);
+        if (!NW_DEBUG_TOUCH) {
+            ImGui::TextDisabled(NW_APP_NAME);
+            nw_debug_menu("", 0);
+        } else {
+            if (ImGui::BeginMenu("Menu")) {
+                nw_debug_menu("", 0);
+                ImGui::EndMenu();
+            }
+            close = ImGui::MenuItem("Close");
+        }
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(rate).x);
         ImGui::TextUnformatted(rate);
         ImGui::EndMainMenuBar();
@@ -589,4 +625,7 @@ void nw_debug_frame(void)
     }
 #endif
     nw_ui_end();
+    if (close) {
+        nw_debug_set_shown(false);
+    }
 }

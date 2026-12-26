@@ -9,27 +9,34 @@ void nw_srand(unsigned int seed);
 
 /* newlib's reent block; the port owns it since retail's impure_data holds an SDK code pointer (_cleanup_r). */
 static _Alignas(16) unsigned char nw_reent[1024];
+static size_t nw_rand_at; /* rand's state in it */
 #ifdef __SWITCH__
-/* Other names on the Switch, whose newlib has its own (src/port/nw_newlib.h). */
+/* Another name on the Switch, whose newlib has its own _impure_ptr (src/port/nw_newlib.h). */
 void *nw_ee_impure_ptr[1] = { nw_reent };
-
-int *nw_ee_errno(void)
-{
-    return (int *)nw_ee_impure_ptr[0];
-}
+#define NW_IMPURE nw_ee_impure_ptr
 #else
 void *_impure_ptr[1] = { nw_reent };
-
-int *__errno(void)
-{
-    return (int *)_impure_ptr[0];
-}
+#define NW_IMPURE _impure_ptr
 #endif
+
+int *nw_errno(void)
+{
+    return (int *)NW_IMPURE[0];
+}
 
 void nw_newlib_init(void)
 {
     memset(nw_reent, 0, sizeof nw_reent);
     nw_srand(1); /* retail starts from _REENT_INIT's seed 1 */
+    for (nw_rand_at = 0; nw_rand_at + 4 < sizeof nw_reent && !nw_reent[nw_rand_at]; nw_rand_at++) {
+    }
+}
+
+uint32_t nw_newlib_rand(void)
+{
+    uint32_t state;
+    memcpy(&state, nw_reent + nw_rand_at, sizeof state);
+    return state;
 }
 
 char *nw_strlwr(char *s)

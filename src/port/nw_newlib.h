@@ -21,20 +21,27 @@ int nw_rand(void);
 void nw_srand(unsigned int seed);
 #endif
 
-#define acos nw_acos
-#define atan nw_atan
-#define atan2 nw_atan2
+/* The units run in the nearest mode, which src/hle/libm.c sets once per call. */
+#ifdef NW_NEWLIB_UNIT
+#define NW_LIBM(name) nw_libm_##name
+#else
+#define NW_LIBM(name) nw_##name
+#endif
+
+#define acos NW_LIBM(acos)
+#define atan NW_LIBM(atan)
+#define atan2 NW_LIBM(atan2)
 #define copysign nw_copysign
-#define cos nw_cos
+#define cos NW_LIBM(cos)
 #define fabs nw_fabs
-#define floor nw_floor
-#define fmod nw_fmod
-#define pow nw_pow
-#define rint nw_rint
-#define scalbn nw_scalbn
-#define sin nw_sin
-#define sqrt nw_sqrt
-#define tan nw_tan
+#define floor NW_LIBM(floor)
+#define fmod NW_LIBM(fmod)
+#define pow NW_LIBM(pow)
+#define rint NW_LIBM(rint)
+#define scalbn NW_LIBM(scalbn)
+#define sin NW_LIBM(sin)
+#define sqrt NW_LIBM(sqrt)
+#define tan NW_LIBM(tan)
 #define rand nw_rand
 #define srand nw_srand
 
@@ -49,12 +56,11 @@ void nw_srand(unsigned int seed);
 #define __kernel_sin nw___kernel_sin
 #define __kernel_tan nw___kernel_tan
 
-/* The Switch's own C library is newlib too (devkitA64): the EE newlib's reent pointer, errno and reent struct get
- * other names there, or they would replace the host's. src/port/stub.h takes the struct's name back. */
+/* The Switch's own C library is newlib too (devkitA64): the EE newlib's reent pointer and reent struct get other
+ * names there, or they would replace the host's (errno is nw_errno everywhere now). src/port/stub.h takes the
+ * struct's name back. */
 #ifdef __SWITCH__
-int *nw_ee_errno(void);
 #define _impure_ptr nw_ee_impure_ptr
-#define __errno nw_ee_errno
 #ifdef NW_NEWLIB_UNIT
 #define _reent nw_ee_reent
 #endif
@@ -62,6 +68,7 @@ int *nw_ee_errno(void);
 
 /* Only newlib units: elsewhere these are host math.h macros, and MinGW's math.h defines matherr as _matherr. */
 #ifdef NW_NEWLIB_UNIT
+#define __errno nw_errno
 #define matherr nw_matherr
 #define finite nw_finite
 #define isinf nw_isinf
